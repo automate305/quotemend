@@ -47,7 +47,7 @@ export function RevenueRescueDashboard() {
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <div className="brand-lockup"><span className="brand-mark">A</span><span>afterquote</span></div>
+        <div className="brand-lockup"><span className="brand-mark">Q</span><span>quotemend</span></div>
         <nav className="primary-nav" aria-label="Primary navigation">
           <a className="nav-link active" href="#command-center"><span className="nav-icon">⌁</span><span>Command center</span></a>
           <a className="nav-link" href="#estimates"><span className="nav-icon">□</span><span>Estimates</span><span className="nav-count">12</span></a>
@@ -97,7 +97,7 @@ export function RevenueRescueDashboard() {
                   <button className="approve-button" onClick={() => setSelectedEstimate(estimate)}>Review follow-up <span>→</span></button>
                 </article>
               ))}
-              {visibleEstimates.length === 0 && <div className="empty-state"><span>✓</span><h3>This queue is clear.</h3><p>AfterQuote will keep watching for the next opportunity.</p></div>}
+              {visibleEstimates.length === 0 && <div className="empty-state"><span>✓</span><h3>This queue is clear.</h3><p>QuoteMend will keep watching for the next opportunity.</p></div>}
             </div>
           </section>
 
@@ -110,7 +110,7 @@ export function RevenueRescueDashboard() {
                 <div className="activity-item"><span className="activity-mark reply">↩</span><div><strong>Thompson replied</strong><p>“Can you send the financing options?”</p></div><time>7:02a</time></div>
                 <div className="activity-item"><span className="activity-mark sent">→</span><div><strong>6 check-ins sent</strong><p>Personalized to each estimate</p></div><time>7:30a</time></div>
               </div>
-              <button className="text-button">See everything AfterQuote did <span>→</span></button>
+              <button className="text-button">See everything QuoteMend did <span>→</span></button>
             </section>
 
             <section className="impact-card">
@@ -121,8 +121,10 @@ export function RevenueRescueDashboard() {
         </div>
       </section>
       {selectedEstimate && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={() => setSelectedEstimate(null)}>
-          <section className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setSelectedEstimate(null);
+        }}>
+          <section className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title">
             <div className="modal-header"><div><p className="eyebrow">FOLLOW-UP READY</p><h2 id="review-title">A personal nudge for {selectedEstimate.customerName.split(" ")[0]}</h2></div><button className="close-button" onClick={() => setSelectedEstimate(null)} aria-label="Close follow-up review">×</button></div>
             <div className="customer-context"><span className={`avatar ${selectedEstimate.accent}`}>{selectedEstimate.initials}</span><div><strong>{selectedEstimate.customerName}</strong><p>{selectedEstimate.jobType}</p></div><strong>{formatCurrency(selectedEstimate.amount)}</strong></div>
             <label className="message-label" htmlFor="follow-up-message">TEXT MESSAGE · SENDS FROM YOUR BUSINESS NUMBER</label>
@@ -134,8 +136,10 @@ export function RevenueRescueDashboard() {
         </div>
       )}
       {isReplyPanelOpen && (
-        <div className="drawer-backdrop" role="presentation" onMouseDown={() => setIsReplyPanelOpen(false)}>
-          <aside className="reply-drawer" aria-label="Customer replies" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="drawer-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setIsReplyPanelOpen(false);
+        }}>
+          <aside className="reply-drawer" aria-label="Customer replies">
             <div className="modal-header"><div><p className="eyebrow">NEEDS YOU</p><h2>Three replies, one quick decision each.</h2></div><button className="close-button" onClick={() => setIsReplyPanelOpen(false)} aria-label="Close replies">×</button></div>
             <div className="reply-list">
               <article><span className="avatar violet">DT</span><div><strong>Derek Thompson</strong><p>“Can you send the financing options?”</p><button onClick={() => { setIsReplyPanelOpen(false); setSelectedEstimate(estimates[1]); }}>Open estimate →</button></div><time>7:02 AM</time></article>
