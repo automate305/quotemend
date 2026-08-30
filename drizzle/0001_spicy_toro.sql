@@ -1,0 +1,1 @@
+ALTER TABLE "messages" ADD CONSTRAINT "messages_provider_message_id_unique" UNIQUE("provider_message_id");

@@ -6,7 +6,7 @@ Live demo: [quotemend.vercel.app](https://quotemend.vercel.app)
 
 ## Current product
 
-The first release is a polished, interactive product prototype built around realistic seed data. It includes:
+The public route is a polished, interactive product demo built around realistic seed data. It includes:
 
 - a prioritized revenue-rescue queue;
 - a visible recoverable-pipeline summary;
@@ -15,20 +15,74 @@ The first release is a polished, interactive product prototype built around real
 - recovered-revenue and ROI reporting; and
 - a ServiceTitan-style connected-source experience.
 
-The integrations and revenue figures in the current release are demonstrative. No customer data is connected yet.
+The protected `/pilot` route is the operational Google Sheets workflow. It uses Google OAuth, imports private spreadsheet rows into PostgreSQL, ranks estimates, and can send owner-approved SMS through Twilio.
 
 ## Product direction
 
 The initial wedge is deliberately narrow: turn unsold HVAC estimates into booked work without asking an owner to live inside their field-service software.
 
-Planned integration order:
+Connector order:
 
-1. ServiceTitan
-2. Housecall Pro
-3. Jobber
-4. FieldEdge
+1. Google Sheets
+2. ServiceTitan
+3. Housecall Pro
+4. Jobber
+5. FieldEdge
 
-The next implementation phase will introduce a PostgreSQL domain layer for customers, estimates, follow-up sequences, messages, dispositions, and integration sync events. Connectors can then replace seed-data adapters without rewriting the product interface.
+The PostgreSQL domain layer includes customers, estimates, follow-up sequences, messages, dispositions, workspaces, and integration sync records. Future field-service connectors can replace the Sheets adapter without rewriting the product interface.
+
+## Operational pilot setup
+
+Copy `.env.example` to `.env.local` and configure:
+
+- `DATABASE_URL` — PostgreSQL connection string;
+- `AUTH_SECRET` — Auth.js session secret;
+- `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` — Google OAuth credentials;
+- `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_PHONE_NUMBER` — optional until real SMS is enabled.
+
+Create the database tables:
+
+```bash
+npm run db:migrate
+```
+
+In Google Cloud Console, enable the Google Sheets API and add these OAuth redirect URIs:
+
+```text
+http://localhost:3000/api/auth/callback/google
+https://quotemend.vercel.app/api/auth/callback/google
+```
+
+The Google OAuth request is read-only and asks for `spreadsheets.readonly`. The signed-in owner must already have access to the spreadsheet.
+
+For Twilio, configure the incoming-message webhook as:
+
+```text
+https://quotemend.vercel.app/api/webhooks/twilio/inbound
+```
+
+The webhook validates Twilio signatures, records replies, and enforces STOP/START opt-out state. Outbound sending is limited to 8 AM–8 PM in the workspace timezone.
+
+### Sheet columns
+
+Required:
+
+- Customer Name
+- Estimate Amount
+
+Recommended:
+
+- Phone
+- Email
+- Estimate Date
+- Job Description
+- Status
+- Last Contact Date
+- Financing Interest
+- Salesperson
+- Estimate ID
+
+A starter file is available at [`docs/quotemend-estimate-template.csv`](docs/quotemend-estimate-template.csv).
 
 ## Stack
 
@@ -36,6 +90,10 @@ The next implementation phase will introduce a PostgreSQL domain layer for custo
 - React 19
 - TypeScript
 - Tailwind CSS 4
+- Auth.js
+- PostgreSQL + Drizzle ORM
+- Google Sheets API
+- Twilio Programmable Messaging
 - Vercel
 
 ## Local development
@@ -60,4 +118,4 @@ npm test
 
 ## Deployment
 
-The production Vercel project is `quotemend`. Once this repository is connected to Vercel, changes to the production branch can be deployed through the normal Git workflow.
+The production Vercel project is `quotemend`. The public demo remains available when pilot credentials are absent; `/pilot` shows a setup checklist until the operational environment variables are configured.

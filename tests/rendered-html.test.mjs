@@ -12,7 +12,7 @@ test("statically renders the QuoteMend command center", async () => {
   assert.match(html, /quotemend/i);
   assert.match(html, /Revenue rescue queue/);
   assert.match(html, /Recoverable pipeline/i);
-  assert.match(html, /33%/i);
+  assert.match(html, /33(?:<!-- -->)?%/i);
   assert.match(html, /ServiceTitan/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
@@ -30,4 +30,28 @@ test("ships the product interactions and branded social card", async () => {
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
   assert.ok(socialCard.size > 20_000);
   await assert.rejects(access(new URL("../app/_sites-preview", import.meta.url)));
+});
+
+test("ships the operational Google Sheets pilot boundaries", async () => {
+  const [schema, importRoute, sendRoute, twilioWebhook, environmentExample, migration] = await Promise.all([
+    readFile(new URL("../lib/db/schema.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/integrations/google-sheets/import/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/follow-ups/send/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/webhooks/twilio/inbound/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../.env.example", import.meta.url), "utf8"),
+    readFile(new URL("../drizzle/0000_brave_spitfire.sql", import.meta.url), "utf8"),
+  ]);
+
+  for (const tableName of ["customers", "estimates", "follow_up_sequences", "messages", "dispositions"]) {
+    assert.match(schema, new RegExp(`"${tableName}"`));
+    assert.match(migration, new RegExp(`"${tableName}"`));
+  }
+  assert.match(importRoute, /getGoogleAccessToken/);
+  assert.match(importRoute, /normalizeSheetRows/);
+  assert.match(sendRoute, /isWithinMessagingHours/);
+  assert.match(sendRoute, /smsOptedOutAt/);
+  assert.match(twilioWebhook, /verifyTwilioSignature/);
+  assert.match(twilioWebhook, /OPT_OUT_KEYWORDS/);
+  assert.match(environmentExample, /AUTH_GOOGLE_ID/);
+  assert.match(environmentExample, /TWILIO_ACCOUNT_SID/);
 });
