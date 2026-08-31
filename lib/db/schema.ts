@@ -75,6 +75,16 @@ export const workspaces = pgTable("workspaces", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const pilotBaselines = pgTable("pilot_baselines", {
+  workspaceId: uuid("workspace_id").primaryKey().references(() => workspaces.id, { onDelete: "cascade" }),
+  baselineCloseRateBasisPoints: integer("baseline_close_rate_basis_points").notNull(),
+  defaultGrossMarginBasisPoints: integer("default_gross_margin_basis_points").notNull(),
+  pilotStartedAt: timestamp("pilot_started_at", { withTimezone: true }).notNull(),
+  measurementWindowDays: integer("measurement_window_days").notNull().default(30),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const workspaceMembers = pgTable(
   "workspace_members",
   {
@@ -168,12 +178,33 @@ export const messages = pgTable("messages", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const dispositions = pgTable("dispositions", {
+export const approvalEvents = pgTable("approval_events", {
   id: uuid("id").defaultRandom().primaryKey(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
   estimateId: uuid("estimate_id").notNull().references(() => estimates.id, { onDelete: "cascade" }),
-  outcome: text("outcome").notNull(),
-  recoveredRevenueCents: integer("recovered_revenue_cents"),
-  notes: text("notes"),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  originalBody: text("original_body").notNull(),
+  finalBody: text("final_body").notNull(),
+  characterChanges: integer("character_changes").notNull().default(0),
+  reviewDurationSeconds: integer("review_duration_seconds").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const dispositions = pgTable(
+  "dispositions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    estimateId: uuid("estimate_id").notNull().references(() => estimates.id, { onDelete: "cascade" }),
+    recordedByUserId: text("recorded_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    outcome: text("outcome").notNull(),
+    recoveredRevenueCents: integer("recovered_revenue_cents"),
+    recoveredGrossProfitCents: integer("recovered_gross_profit_cents"),
+    attributedToQuoteMend: boolean("attributed_to_quotemend").notNull().default(false),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (disposition) => [uniqueIndex("dispositions_workspace_estimate_idx").on(disposition.workspaceId, disposition.estimateId)],
+);

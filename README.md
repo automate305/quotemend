@@ -17,6 +17,10 @@ The public route is a polished, interactive product demo built around realistic 
 
 The protected `/pilot` route is the operational Google Sheets workflow. It uses Google OAuth, imports private spreadsheet rows into PostgreSQL, ranks estimates, and can send owner-approved SMS through Twilio.
 
+The pilot measurement layer records a shop-specific historical close-rate baseline and gross margin, then reports recovered revenue, attributed gross profit, time to first follow-up, opt-out rate, wins above baseline expectation, and owner minutes per recovered job. A win is attributed only when a QuoteMend outbound message predates the recorded won disposition.
+
+Every owner approval, save, rejection, and message edit is stored as an append-only workspace-private audit event. This provides the evidence for pilot reporting and captures tone preferences without exposing one shop’s message history to another.
+
 ## Product direction
 
 The initial wedge is deliberately narrow: turn unsold HVAC estimates into booked work without asking an owner to live inside their field-service software.
@@ -29,7 +33,7 @@ Connector order:
 4. Jobber
 5. FieldEdge
 
-The PostgreSQL domain layer includes customers, estimates, follow-up sequences, messages, dispositions, workspaces, and integration sync records. Future field-service connectors can replace the Sheets adapter without rewriting the product interface.
+The PostgreSQL domain layer includes customers, estimates, follow-up sequences, messages, dispositions, pilot baselines, approval events, workspaces, and integration sync records. Future field-service connectors can replace the Sheets adapter without rewriting the product interface.
 
 ## Operational pilot setup
 

@@ -113,6 +113,8 @@ export function toDashboardEstimate(
     estimateDate: Date;
     priority: string;
     buyingSignal: string;
+    lastContactedAt?: Date | null;
+    outcome?: string | null;
   },
   index: number,
   now = new Date(),
@@ -135,5 +137,9 @@ export function toDashboardEstimate(
     signal: estimate.buyingSignal,
     priority: (["Hot", "Warm", "Watch"].includes(estimate.priority) ? estimate.priority : "Watch") as EstimatePriority,
     accent: accents[index % accents.length],
+    followUpSentAt: estimate.lastContactedAt?.toISOString() ?? null,
+    outcome: (["won", "lost", "pending", "unreachable", "deferred"].includes(estimate.outcome ?? "")
+      ? estimate.outcome
+      : null) as DashboardEstimate["outcome"],
   };
 }

@@ -34,6 +34,9 @@ export default async function PilotPage() {
   return (
     <RevenueRescueDashboard
       initialEstimates={dashboardData.estimates}
+      initialBaseline={dashboardData.baseline}
+      initialMetrics={dashboardData.metrics}
+      initialApprovalEvents={dashboardData.recentApprovalEvents}
       pilotMode
       smsConfigured={isTwilioConfigured()}
       userName={session.user.name ?? "Owner"}

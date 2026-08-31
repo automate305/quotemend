@@ -3,11 +3,15 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { requireDatabase } from "@/lib/db";
 import { customers, estimates, messages, workspaceMembers, workspaces } from "@/lib/db/schema";
+import { recordApprovalEvent } from "@/lib/services/approval-audit";
+import { getPilotMeasurement } from "@/lib/services/pilot-measurement";
 import { isWithinMessagingHours, sendTwilioMessage } from "@/lib/services/twilio";
 
 const sendRequestSchema = z.object({
   estimateId: z.string().uuid(),
   body: z.string().trim().min(10).max(1200),
+  originalBody: z.string().max(1200),
+  reviewStartedAt: z.string().datetime(),
 });
 
 export async function POST(request: Request) {
@@ -23,6 +27,7 @@ export async function POST(request: Request) {
       phone: customers.phone,
       optedOutAt: customers.smsOptedOutAt,
       timeZone: workspaces.timeZone,
+      customerName: customers.name,
     }).from(estimates)
       .innerJoin(customers, eq(estimates.customerId, customers.id))
       .innerJoin(workspaces, eq(estimates.workspaceId, workspaces.id))
@@ -40,6 +45,15 @@ export async function POST(request: Request) {
       return Response.json({ error: `Messages can only be sent from 8 AM to 8 PM in ${record.timeZone}.` }, { status: 409 });
     }
 
+    const approvalEvent = await recordApprovalEvent({
+      workspaceId: record.workspaceId,
+      estimateId: record.estimateId,
+      userId: session.user.id,
+      action: "approved",
+      originalBody: requestBody.originalBody,
+      finalBody: requestBody.body,
+      reviewStartedAt: requestBody.reviewStartedAt,
+    });
     const delivery = await sendTwilioMessage(record.phone, requestBody.body);
     const now = new Date();
     await database.insert(messages).values({
@@ -52,9 +66,19 @@ export async function POST(request: Request) {
       providerMessageId: delivery.providerMessageId,
       sentAt: now,
     });
-    await database.update(estimates).set({ lastContactedAt: now, updatedAt: now }).where(eq(estimates.id, record.estimateId));
+    await database.update(estimates).set({ status: "contacted", lastContactedAt: now, updatedAt: now }).where(eq(estimates.id, record.estimateId));
+    const measurement = await getPilotMeasurement(record.workspaceId);
 
-    return Response.json({ status: delivery.status });
+    return Response.json({
+      status: delivery.status,
+      sentAt: now.toISOString(),
+      approvalEvent: {
+        ...approvalEvent,
+        customerName: record.customerName,
+        createdAt: approvalEvent.createdAt.toISOString(),
+      },
+      metrics: measurement.metrics,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "The follow-up could not be sent.";
     return Response.json({ error: message }, { status: 400 });

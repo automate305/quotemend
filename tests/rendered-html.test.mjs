@@ -33,13 +33,16 @@ test("ships the product interactions and branded social card", async () => {
 });
 
 test("ships the operational Google Sheets pilot boundaries", async () => {
-  const [schema, importRoute, sendRoute, twilioWebhook, environmentExample, migration] = await Promise.all([
+  const [schema, importRoute, sendRoute, twilioWebhook, environmentExample, migration, measurementMigration, dispositionRoute, measurementService] = await Promise.all([
     readFile(new URL("../lib/db/schema.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/integrations/google-sheets/import/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/follow-ups/send/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/webhooks/twilio/inbound/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../.env.example", import.meta.url), "utf8"),
     readFile(new URL("../drizzle/0000_brave_spitfire.sql", import.meta.url), "utf8"),
+    readFile(new URL("../drizzle/0002_youthful_lady_deathstrike.sql", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/dispositions/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../lib/services/pilot-measurement.ts", import.meta.url), "utf8"),
   ]);
 
   for (const tableName of ["customers", "estimates", "follow_up_sequences", "messages", "dispositions"]) {
@@ -54,4 +57,12 @@ test("ships the operational Google Sheets pilot boundaries", async () => {
   assert.match(twilioWebhook, /OPT_OUT_KEYWORDS/);
   assert.match(environmentExample, /AUTH_GOOGLE_ID/);
   assert.match(environmentExample, /TWILIO_ACCOUNT_SID/);
+  assert.match(schema, /"pilot_baselines"/);
+  assert.match(schema, /"approval_events"/);
+  assert.match(measurementMigration, /CREATE TABLE "pilot_baselines"/);
+  assert.match(measurementMigration, /CREATE TABLE "approval_events"/);
+  assert.match(dispositionRoute, /attributedToQuoteMend/);
+  assert.match(dispositionRoute, /recoveredGrossProfitCents/);
+  assert.match(measurementService, /ownerMinutesPerRecoveredJob/);
+  assert.match(measurementService, /winsAboveBaseline/);
 });

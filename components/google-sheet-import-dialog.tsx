@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { DashboardEstimate } from "@/lib/types";
+import type { DashboardEstimate, PilotMetrics } from "@/lib/types";
 
 type GoogleSheetImportDialogProps = {
   isOpen: boolean;
   onClose: () => void;
-  onImported: (estimates: DashboardEstimate[], message: string) => void;
+  onImported: (estimates: DashboardEstimate[], message: string, metrics: PilotMetrics | null) => void;
 };
 
 export function GoogleSheetImportDialog({ isOpen, onClose, onImported }: GoogleSheetImportDialogProps) {
@@ -33,12 +33,14 @@ export function GoogleSheetImportDialog({ isOpen, onClose, onImported }: GoogleS
         estimates?: DashboardEstimate[];
         importedCount?: number;
         spreadsheetName?: string;
+        metrics?: PilotMetrics;
       };
       if (!response.ok || !payload.estimates) throw new Error(payload.error || "The sheet could not be imported.");
 
       onImported(
         payload.estimates,
         `${payload.importedCount ?? 0} estimates synced from ${payload.spreadsheetName ?? "Google Sheets"}`,
+        payload.metrics ?? null,
       );
       setSpreadsheetUrl("");
       setSheetName("");

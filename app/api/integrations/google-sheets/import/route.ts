@@ -39,6 +39,7 @@ export async function POST(request: Request) {
       spreadsheetName: sheet.spreadsheetName,
       sheetName: sheet.sheetName,
       estimates: dashboardData.estimates,
+      metrics: dashboardData.metrics,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "The sheet could not be imported.";
