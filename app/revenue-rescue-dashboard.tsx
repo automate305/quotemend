@@ -310,7 +310,7 @@ export function RevenueRescueDashboard({
       <section className="workspace" id="command-center">
         <header className="topbar">
           <div><p className="eyebrow">TODAY&apos;S REVENUE RESCUE</p><h1>Good morning, {userName.split(" ")[0]}.</h1><p>Here’s the money that needs your attention today.</p></div>
-          <div className="topbar-actions"><button className="icon-button" aria-label="Open customer messages" onClick={() => navigateTo("conversations")}>◌<span /></button>{pilotMode ? <button className="primary-button" onClick={() => setIsSheetImportOpen(true)}>Sync Google Sheet <span>→</span></button> : <button className="primary-button" onClick={() => navigateTo("conversations")}>Review 3 replies <span>→</span></button>}</div>
+          <div className="topbar-actions"><button className="topbar-message-tab" onClick={() => navigateTo("conversations")}><span aria-hidden="true">◌</span><strong>Messages</strong></button></div>
         </header>
 
         <div className="content-grid">

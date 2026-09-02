@@ -28,7 +28,9 @@ test("ships the product interactions and branded social card", async () => {
 
   assert.match(dashboard, /setSelectedEstimate/);
   assert.match(dashboard, /Approve & queue/);
-  assert.match(dashboard, /Review 3 replies/);
+  assert.match(dashboard, /topbar-message-tab/);
+  assert.match(dashboard, />Messages</);
+  assert.doesNotMatch(dashboard, /Review 3 replies/);
   assert.match(dashboard, /navigateTo\("conversations"\)/);
   assert.match(dashboard, /sendConversationMessage/);
   assert.match(messagesDrawer, /Customer messages/);
