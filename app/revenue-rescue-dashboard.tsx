@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { GoogleSheetImportDialog } from "@/components/google-sheet-import-dialog";
+import { MessagesDrawer } from "@/components/messages-drawer";
 import {
   DispositionDialog,
   PilotBaselineDialog,
@@ -9,6 +10,7 @@ import {
 } from "@/components/pilot-measurement-dialogs";
 import type {
   ApprovalAuditSummary,
+  ConversationMessage,
   DashboardEstimate,
   PilotBaseline,
   PilotMetrics,
@@ -22,11 +24,20 @@ const demoEstimates: DashboardEstimate[] = [
   { id: "demo-4", customerName: "James Whitaker", initials: "JW", jobType: "High-efficiency AC replacement", amount: 9800, age: 12, signal: "Price objection on call", priority: "Watch", accent: "sand", followUpSentAt: null, outcome: null },
 ];
 
+const demoConversationMessages: ConversationMessage[] = [
+  { id: "demo-message-1", estimateId: "demo-1", customerName: "Maria Gonzalez", direction: "outbound", body: "Hi Maria — just checking whether you had any questions about the heat pump estimate or financing options.", status: "delivered", sentAt: "2026-08-31T13:30:00.000Z" },
+  { id: "demo-message-2", estimateId: "demo-1", customerName: "Maria Gonzalez", direction: "inbound", body: "Could we schedule the install for Thursday morning?", status: "received", sentAt: "2026-08-31T14:14:00.000Z" },
+  { id: "demo-message-3", estimateId: "demo-2", customerName: "Derek Thompson", direction: "outbound", body: "Hi Derek — happy to walk through the three-zone system and payment options whenever it is helpful.", status: "delivered", sentAt: "2026-08-31T11:30:00.000Z" },
+  { id: "demo-message-4", estimateId: "demo-2", customerName: "Derek Thompson", direction: "inbound", body: "Can you send the financing options?", status: "received", sentAt: "2026-08-31T12:02:00.000Z" },
+  { id: "demo-message-5", estimateId: "demo-3", customerName: "Nina Patel", direction: "inbound", body: "Would Tuesday morning work?", status: "received", sentAt: "2026-08-31T10:48:00.000Z" },
+];
+
 type RevenueRescueDashboardProps = {
   initialEstimates?: DashboardEstimate[];
   initialBaseline?: PilotBaseline | null;
   initialMetrics?: PilotMetrics;
   initialApprovalEvents?: ApprovalAuditSummary[];
+  initialConversationMessages?: ConversationMessage[];
   pilotMode?: boolean;
   smsConfigured?: boolean;
   userName?: string;
@@ -64,6 +75,7 @@ export function RevenueRescueDashboard({
   initialBaseline = null,
   initialMetrics = emptyPilotMetrics,
   initialApprovalEvents = [],
+  initialConversationMessages,
   pilotMode = false,
   smsConfigured = false,
   userName = "Camilo",
@@ -79,6 +91,7 @@ export function RevenueRescueDashboard({
   const [baseline, setBaseline] = useState<PilotBaseline | null>(initialBaseline);
   const [metrics, setMetrics] = useState<PilotMetrics>(initialMetrics);
   const [approvalEvents, setApprovalEvents] = useState<ApprovalAuditSummary[]>(initialApprovalEvents);
+  const [conversationMessages, setConversationMessages] = useState<ConversationMessage[]>(initialConversationMessages ?? demoConversationMessages);
   const [dispositionEstimate, setDispositionEstimate] = useState<DashboardEstimate | null>(null);
   const [isBaselineOpen, setIsBaselineOpen] = useState(false);
   const [isPilotReportOpen, setIsPilotReportOpen] = useState(false);
@@ -86,6 +99,7 @@ export function RevenueRescueDashboard({
   const [isSheetImportOpen, setIsSheetImportOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [activeNavigation, setActiveNavigation] = useState("command-center");
 
   const visibleEstimates = useMemo(
     () => estimates.filter((estimate) => (activeFilter === "All" || estimate.priority === activeFilter) && !completedEstimateIds.includes(estimate.id)),
@@ -110,6 +124,25 @@ export function RevenueRescueDashboard({
     setMessageBody(generatedMessage);
     setOriginalMessageBody(generatedMessage);
     setReviewStartedAt(new Date().toISOString());
+  }
+
+  function navigateTo(destination: "command-center" | "estimates" | "conversations" | "wins" | "settings") {
+    setActiveNavigation(destination);
+    if (destination === "conversations") {
+      setIsReplyPanelOpen(true);
+      return;
+    }
+    if (destination === "wins") {
+      if (pilotMode) setIsPilotReportOpen(true);
+      else document.getElementById("wins")?.scrollIntoView({ behavior: "auto", block: "center" });
+      return;
+    }
+    if (destination === "settings") {
+      if (pilotMode) setIsBaselineOpen(true);
+      else showNotice("Pilot settings are available after sign-in");
+      return;
+    }
+    document.getElementById(destination)?.scrollIntoView({ behavior: "auto", block: "start" });
   }
 
   async function approveFollowUp(estimate: DashboardEstimate) {
@@ -138,6 +171,7 @@ export function RevenueRescueDashboard({
         sentAt?: string;
         metrics?: PilotMetrics;
         approvalEvent?: ApprovalAuditSummary;
+        message?: ConversationMessage;
       };
       if (!response.ok) throw new Error(payload.error || "The follow-up could not be sent.");
 
@@ -146,6 +180,7 @@ export function RevenueRescueDashboard({
         : currentEstimate));
       if (payload.metrics) setMetrics(payload.metrics);
       if (payload.approvalEvent) setApprovalEvents((currentEvents) => [payload.approvalEvent!, ...currentEvents].slice(0, 8));
+      if (payload.message) setConversationMessages((currentMessages) => [payload.message!, ...currentMessages]);
       setSelectedEstimate(null);
       showNotice(`SMS ${payload.status ?? "queued"} for ${estimate.customerName}`);
     } catch (error) {
@@ -153,6 +188,50 @@ export function RevenueRescueDashboard({
     } finally {
       setIsSending(false);
     }
+  }
+
+  async function sendConversationMessage(estimateId: string, body: string) {
+    if (!pilotMode) {
+      const customerName = estimates.find((estimate) => estimate.id === estimateId)?.customerName ?? "Customer";
+      setConversationMessages((currentMessages) => [{
+        id: `demo-message-${currentMessages.length + 1}`,
+        estimateId,
+        customerName,
+        direction: "outbound",
+        body,
+        status: "queued",
+        sentAt: new Date().toISOString(),
+      }, ...currentMessages]);
+      showNotice(`Reply queued for ${customerName}`);
+      return;
+    }
+
+    const response = await fetch("/api/follow-ups/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        estimateId,
+        body,
+        originalBody: body,
+        reviewStartedAt: new Date().toISOString(),
+      }),
+    });
+    const payload = await response.json() as {
+      error?: string;
+      metrics?: PilotMetrics;
+      approvalEvent?: ApprovalAuditSummary;
+      message?: ConversationMessage;
+      sentAt?: string;
+    };
+    if (!response.ok || !payload.message) throw new Error(payload.error || "The message could not be sent.");
+
+    setConversationMessages((currentMessages) => [payload.message!, ...currentMessages]);
+    if (payload.metrics) setMetrics(payload.metrics);
+    if (payload.approvalEvent) setApprovalEvents((currentEvents) => [payload.approvalEvent!, ...currentEvents].slice(0, 8));
+    setEstimates((currentEstimates) => currentEstimates.map((estimate) => estimate.id === estimateId
+      ? { ...estimate, followUpSentAt: payload.sentAt ?? new Date().toISOString() }
+      : estimate));
+    showNotice("Reply sent and recorded");
   }
 
   async function recordApprovalDecision(action: "saved" | "rejected") {
@@ -209,10 +288,10 @@ export function RevenueRescueDashboard({
       <aside className="sidebar">
         <div className="brand-lockup"><span className="brand-mark">Q</span><span>quotemend</span></div>
         <nav className="primary-nav" aria-label="Primary navigation">
-          <a className="nav-link active" href="#command-center"><span className="nav-icon">⌁</span><span>Command center</span></a>
-          <a className="nav-link" href="#estimates"><span className="nav-icon">□</span><span>Estimates</span><span className="nav-count">{estimates.length}</span></a>
-          <a className="nav-link" href="#conversations"><span className="nav-icon">◌</span><span>Conversations</span><span className="nav-dot" /></a>
-          <a className="nav-link" href="#wins"><span className="nav-icon">↗</span><span>Recovered wins</span></a>
+          <button className={`nav-link ${activeNavigation === "command-center" ? "active" : ""}`} onClick={() => navigateTo("command-center")}><span className="nav-icon">⌁</span><span>Command center</span></button>
+          <button className={`nav-link ${activeNavigation === "estimates" ? "active" : ""}`} onClick={() => navigateTo("estimates")}><span className="nav-icon">□</span><span>Estimates</span><span className="nav-count">{estimates.length}</span></button>
+          <button className={`nav-link ${activeNavigation === "conversations" ? "active" : ""}`} onClick={() => navigateTo("conversations")}><span className="nav-icon">◌</span><span>Conversations</span><span className="nav-count">{conversationMessages.length}</span></button>
+          <button className={`nav-link ${activeNavigation === "wins" ? "active" : ""}`} onClick={() => navigateTo("wins")}><span className="nav-icon">↗</span><span>Recovered wins</span></button>
         </nav>
         <div className="sidebar-section">
           <p className="section-label">CONNECTED SOURCE</p>
@@ -224,14 +303,14 @@ export function RevenueRescueDashboard({
         </div>
         <div className="sidebar-footer">
           <button className="nav-link account-row"><span className="avatar dark">{userName.slice(0, 2).toUpperCase()}</span><span><strong>{workspaceName}</strong><small>Owner workspace</small></span><span className="account-chevron">⌄</span></button>
-          <a className="nav-link" href="#settings"><span className="nav-icon">⚙</span><span>Settings</span></a>
+          <button className={`nav-link ${activeNavigation === "settings" ? "active" : ""}`} onClick={() => navigateTo("settings")}><span className="nav-icon">⚙</span><span>Settings</span></button>
         </div>
       </aside>
 
       <section className="workspace" id="command-center">
         <header className="topbar">
           <div><p className="eyebrow">TODAY&apos;S REVENUE RESCUE</p><h1>Good morning, {userName.split(" ")[0]}.</h1><p>Here’s the money that needs your attention today.</p></div>
-          <div className="topbar-actions"><button className="icon-button" aria-label="Notifications">◌<span /></button>{pilotMode ? <button className="primary-button" onClick={() => setIsSheetImportOpen(true)}>Sync Google Sheet <span>→</span></button> : <button className="primary-button" onClick={() => setIsReplyPanelOpen(true)}>Review 3 replies <span>→</span></button>}</div>
+          <div className="topbar-actions"><button className="icon-button" aria-label="Open customer messages" onClick={() => navigateTo("conversations")}>◌<span /></button>{pilotMode ? <button className="primary-button" onClick={() => setIsSheetImportOpen(true)}>Sync Google Sheet <span>→</span></button> : <button className="primary-button" onClick={() => navigateTo("conversations")}>Review 3 replies <span>→</span></button>}</div>
         </header>
 
         <div className="content-grid">
@@ -279,9 +358,9 @@ export function RevenueRescueDashboard({
               <button className="text-button" onClick={() => pilotMode ? setIsPilotReportOpen(true) : setIsReplyPanelOpen(true)}>{pilotMode ? "Open 30-day pilot report" : "See everything QuoteMend did"} <span>→</span></button>
             </section>
 
-            {pilotMode ? <section className="impact-card pilot-impact-card">
+            {pilotMode ? <section className="impact-card pilot-impact-card" id="wins">
               <p className="eyebrow">PILOT PROOF</p><h2>{baseline ? "Attributed impact, not vanity metrics." : "Set a baseline to prove lift."}</h2><div className="impact-amount">{formatCurrency(metrics.recoveredGrossProfit)}</div><p className="impact-subtitle">gross profit from {metrics.recoveredEstimateCount} recovered estimates</p><div className="proof-grid"><span><strong>{metrics.winsAboveBaseline}</strong>wins above baseline</span><span><strong>{metrics.optOutRatePercent}%</strong>opt-out rate</span></div><div className="roi-row"><span>Owner time / recovered job</span><strong>{metrics.ownerMinutesPerRecoveredJob === null ? "—" : `${metrics.ownerMinutesPerRecoveredJob}m`}</strong></div><button className="text-button" onClick={() => baseline ? setIsPilotReportOpen(true) : setIsBaselineOpen(true)}>{baseline ? "View measurement report" : "Set pilot baseline"} <span>→</span></button>
-            </section> : <section className="impact-card">
+            </section> : <section className="impact-card" id="wins">
               <p className="eyebrow">THIS MONTH</p><h2>Follow-up is paying for itself.</h2><div className="impact-amount">$38,650</div><p className="impact-subtitle">revenue recovered from 7 estimates</p><div className="impact-bar"><span /></div><div className="impact-labels"><span>Goal: $50k</span><strong>77%</strong></div><div className="roi-row"><span>Estimated ROI</span><strong>96×</strong></div>
             </section>}
             <blockquote>“It doesn’t give me more reports. It gives me the three things I need to do before my first call.”<cite>— Designed for the owner still running jobs</cite></blockquote>
@@ -303,20 +382,10 @@ export function RevenueRescueDashboard({
           </section>
         </div>
       )}
-      {isReplyPanelOpen && (
-        <div className="drawer-backdrop" role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setIsReplyPanelOpen(false);
-        }}>
-          <aside className="reply-drawer" aria-label="Customer replies">
-            <div className="modal-header"><div><p className="eyebrow">NEEDS YOU</p><h2>Three replies, one quick decision each.</h2></div><button className="close-button" onClick={() => setIsReplyPanelOpen(false)} aria-label="Close replies">×</button></div>
-            <div className="reply-list">
-              <article><span className="avatar violet">DT</span><div><strong>Derek Thompson</strong><p>“Can you send the financing options?”</p><button onClick={() => { setIsReplyPanelOpen(false); openFollowUp(demoEstimates[1]); }}>Open estimate →</button></div><time>7:02 AM</time></article>
-              <article><span className="avatar blue">NP</span><div><strong>Nina Patel</strong><p>“Would Tuesday morning work?”</p><button onClick={() => setNotice("Install scheduling opened")}>Offer 9:00 AM →</button></div><time>6:48 AM</time></article>
-              <article><span className="avatar sand">RB</span><div><strong>Robert Bell</strong><p>“Please call me after 4.”</p><button onClick={() => setNotice("Callback added for 4:05 PM")}>Add callback →</button></div><time>Yesterday</time></article>
-            </div>
-          </aside>
-        </div>
-      )}
+      {isReplyPanelOpen ? <MessagesDrawer messages={conversationMessages} onClose={() => {
+        setIsReplyPanelOpen(false);
+        setActiveNavigation("command-center");
+      }} onSendMessage={sendConversationMessage} /> : null}
       <GoogleSheetImportDialog
         isOpen={isSheetImportOpen}
         onClose={() => setIsSheetImportOpen(false)}

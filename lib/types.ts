@@ -50,12 +50,23 @@ export type ApprovalAuditSummary = {
   createdAt: string;
 };
 
+export type ConversationMessage = {
+  id: string;
+  estimateId: string;
+  customerName: string;
+  direction: "inbound" | "outbound";
+  body: string;
+  status: string;
+  sentAt: string;
+};
+
 export type PilotDashboardData = {
   estimates: DashboardEstimate[];
   workspaceName: string;
   baseline: PilotBaseline | null;
   metrics: PilotMetrics;
   recentApprovalEvents: ApprovalAuditSummary[];
+  conversationMessages: ConversationMessage[];
 };
 
 export type ImportedEstimate = {

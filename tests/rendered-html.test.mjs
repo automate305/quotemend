@@ -18,8 +18,10 @@ test("statically renders the QuoteMend command center", async () => {
 });
 
 test("ships the product interactions and branded social card", async () => {
-  const [dashboard, packageJson, socialCard] = await Promise.all([
+  const [dashboard, messagesDrawer, dashboardService, packageJson, socialCard] = await Promise.all([
     readFile(new URL("../app/revenue-rescue-dashboard.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../components/messages-drawer.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../lib/services/dashboard.ts", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     stat(new URL("../public/og.jpg", import.meta.url)),
   ]);
@@ -27,6 +29,11 @@ test("ships the product interactions and branded social card", async () => {
   assert.match(dashboard, /setSelectedEstimate/);
   assert.match(dashboard, /Approve & queue/);
   assert.match(dashboard, /Review 3 replies/);
+  assert.match(dashboard, /navigateTo\("conversations"\)/);
+  assert.match(dashboard, /sendConversationMessage/);
+  assert.match(messagesDrawer, /Customer messages/);
+  assert.match(messagesDrawer, /onSendMessage/);
+  assert.match(dashboardService, /conversationMessages/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
   assert.ok(socialCard.size > 20_000);
   await assert.rejects(access(new URL("../app/_sites-preview", import.meta.url)));

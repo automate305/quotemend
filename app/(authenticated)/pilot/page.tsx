@@ -37,6 +37,7 @@ export default async function PilotPage() {
       initialBaseline={dashboardData.baseline}
       initialMetrics={dashboardData.metrics}
       initialApprovalEvents={dashboardData.recentApprovalEvents}
+      initialConversationMessages={dashboardData.conversationMessages}
       pilotMode
       smsConfigured={isTwilioConfigured()}
       userName={session.user.name ?? "Owner"}

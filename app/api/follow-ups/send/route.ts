@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     });
     const delivery = await sendTwilioMessage(record.phone, requestBody.body);
     const now = new Date();
-    await database.insert(messages).values({
+    const [savedMessage] = await database.insert(messages).values({
       workspaceId: record.workspaceId,
       estimateId: record.estimateId,
       direction: "outbound",
@@ -65,6 +65,13 @@ export async function POST(request: Request) {
       status: delivery.status,
       providerMessageId: delivery.providerMessageId,
       sentAt: now,
+    }).returning({
+      id: messages.id,
+      estimateId: messages.estimateId,
+      direction: messages.direction,
+      body: messages.body,
+      status: messages.status,
+      sentAt: messages.sentAt,
     });
     await database.update(estimates).set({ status: "contacted", lastContactedAt: now, updatedAt: now }).where(eq(estimates.id, record.estimateId));
     const measurement = await getPilotMeasurement(record.workspaceId);
@@ -72,6 +79,12 @@ export async function POST(request: Request) {
     return Response.json({
       status: delivery.status,
       sentAt: now.toISOString(),
+      message: {
+        ...savedMessage,
+        customerName: record.customerName,
+        direction: "outbound",
+        sentAt: (savedMessage.sentAt ?? now).toISOString(),
+      },
       approvalEvent: {
         ...approvalEvent,
         customerName: record.customerName,

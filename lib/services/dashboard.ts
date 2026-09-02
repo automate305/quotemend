@@ -1,6 +1,6 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import { requireDatabase } from "@/lib/db";
-import { customers, dispositions, estimates } from "@/lib/db/schema";
+import { customers, dispositions, estimates, messages } from "@/lib/db/schema";
 import type { PilotDashboardData } from "@/lib/types";
 import { toDashboardEstimate } from "./estimate-normalizer";
 import { getPilotMeasurement } from "./pilot-measurement";
@@ -32,11 +32,12 @@ export async function getDashboardData(userId: string): Promise<PilotDashboardDa
       baseline: null,
       metrics: EMPTY_METRICS,
       recentApprovalEvents: [],
+      conversationMessages: [],
     };
   }
 
   const database = requireDatabase();
-  const [rows, measurement] = await Promise.all([
+  const [rows, measurement, conversationRows] = await Promise.all([
     database
       .select({
         id: estimates.id,
@@ -56,11 +57,35 @@ export async function getDashboardData(userId: string): Promise<PilotDashboardDa
       .orderBy(desc(estimates.amountCents))
       .limit(50),
     getPilotMeasurement(workspace.id),
+    database.select({
+      id: messages.id,
+      estimateId: messages.estimateId,
+      customerName: customers.name,
+      direction: messages.direction,
+      body: messages.body,
+      status: messages.status,
+      sentAt: messages.sentAt,
+      createdAt: messages.createdAt,
+    }).from(messages)
+      .innerJoin(estimates, eq(messages.estimateId, estimates.id))
+      .innerJoin(customers, eq(estimates.customerId, customers.id))
+      .where(and(eq(messages.workspaceId, workspace.id), eq(estimates.workspaceId, workspace.id)))
+      .orderBy(desc(messages.createdAt))
+      .limit(100),
   ]);
 
   return {
     estimates: rows.map((estimate, index) => toDashboardEstimate(estimate, index)),
     workspaceName: workspace.name,
     ...measurement,
+    conversationMessages: conversationRows.map((message) => ({
+      id: message.id,
+      estimateId: message.estimateId,
+      customerName: message.customerName,
+      direction: message.direction === "inbound" ? "inbound" : "outbound",
+      body: message.body,
+      status: message.status,
+      sentAt: (message.sentAt ?? message.createdAt).toISOString(),
+    })),
   };
 }
